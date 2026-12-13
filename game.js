@@ -1169,11 +1169,42 @@
     const sprite = textures.tools[currentTool];
     if (!sprite) return;
 
+    const px = Math.round(pointer.x);
+    const py = Math.round(pointer.y);
+
+    // Crisp pixel crosshair at the exact target point
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+    ctx.fillRect(px - 3, py - 1, 7, 3);
+    ctx.fillRect(px - 1, py - 3, 3, 7);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(px - 2, py, 5, 1);
+    ctx.fillRect(px, py - 2, 1, 5);
+
     ctx.save();
-    ctx.translate(Math.round(pointer.x), Math.round(pointer.y));
-    const swingAngle = swingAnim > 0 ? -Math.sin(swingAnim * Math.PI) * 0.95 : 0;
-    ctx.rotate(swingAngle);
-    ctx.drawImage(sprite, -3, -15, 20, 20);
+    ctx.translate(px, py);
+
+    if (currentTool === 'snowball') {
+      const bounce = swingAnim > 0 ? Math.sin(swingAnim * Math.PI) * 3 : 0;
+      ctx.drawImage(sprite, -8, -8 - bounce, 16, 16);
+    } else {
+      // Pivot at handle grip (bottom-right) so the striking tip/face sits directly on (px, py)
+      const pivotX = 11;
+      const pivotY = 11;
+      const swingAngle = swingAnim > 0 ? -Math.sin(swingAnim * Math.PI) * 0.75 : 0;
+
+      ctx.translate(pivotX, pivotY);
+      ctx.rotate(swingAngle);
+      ctx.translate(-pivotX, -pivotY);
+
+      // Mirror horizontally: handle extends down-right, striking point lands on (0, 0)
+      ctx.scale(-1, 1);
+      if (currentTool === 'hammer') {
+        ctx.drawImage(sprite, -15, -4, 20, 20);
+      } else {
+        ctx.drawImage(sprite, -16, -4, 20, 20);
+      }
+    }
+
     ctx.restore();
   }
 

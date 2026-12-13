@@ -164,7 +164,23 @@
   let mode = 'zen'; // 'zen' | 'rush'
   let rushTimeLeft = 60;
   let rushActive = false;
-  let rushBest = Number(localStorage.getItem('icicle_chipper_best') || '0');
+  function readBestScore() {
+    try {
+      return Number(localStorage.getItem('icicle_chipper_best') || '0') || 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function writeBestScore(val) {
+    try {
+      localStorage.setItem('icicle_chipper_best', String(val));
+    } catch {
+      // Ignore storage errors under strict privacy settings
+    }
+  }
+
+  let rushBest = readBestScore();
 
   let score = 0;
   let iciclesSnapped = 0;
@@ -1291,7 +1307,7 @@
   function finishRush() {
     if (score > rushBest) {
       rushBest = score;
-      localStorage.setItem('icicle_chipper_best', String(rushBest));
+      writeBestScore(rushBest);
     }
     elRushScore.textContent = String(score);
     elRushIcicles.textContent = String(iciclesSnapped);
@@ -1337,6 +1353,7 @@
 
   function updatePointerPos(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
     pointer.x = ((clientX - rect.left) / rect.width) * W;
     pointer.y = ((clientY - rect.top) / rect.height) * H;
   }
@@ -1347,7 +1364,11 @@
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore pointer capture errors on touch/pen/Windows browsers
+    }
     updatePointerPos(e.clientX, e.clientY);
     pointer.inside = true;
     pointer.down = true;

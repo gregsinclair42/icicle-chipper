@@ -15,37 +15,46 @@ class IceAudioEngine {
   }
 
   unlock() {
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      this.ctx = new AudioCtx();
+    try {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
 
-      this.compressor = this.ctx.createDynamicsCompressor();
-      this.compressor.threshold.value = -14;
-      this.compressor.knee.value = 18;
-      this.compressor.ratio.value = 6;
-      this.compressor.attack.value = 0.002;
-      this.compressor.release.value = 0.12;
+        this.compressor = this.ctx.createDynamicsCompressor();
+        this.compressor.threshold.value = -14;
+        this.compressor.knee.value = 18;
+        this.compressor.ratio.value = 6;
+        this.compressor.attack.value = 0.002;
+        this.compressor.release.value = 0.12;
 
-      // High-shelf sparkle EQ for crisp icy clarity
-      const sparkleEQ = this.ctx.createBiquadFilter();
-      sparkleEQ.type = 'highshelf';
-      sparkleEQ.frequency.value = 3400;
-      sparkleEQ.gain.value = 4.5;
+        // High-shelf sparkle EQ for crisp icy clarity
+        const sparkleEQ = this.ctx.createBiquadFilter();
+        sparkleEQ.type = 'highshelf';
+        sparkleEQ.frequency.value = Math.min(3400, this.ctx.sampleRate * 0.42);
+        sparkleEQ.gain.value = 4.5;
 
-      this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.enabled ? 0.78 : 0;
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = this.enabled ? 0.78 : 0;
 
-      this.compressor.connect(sparkleEQ);
-      sparkleEQ.connect(this.masterGain);
-      this.masterGain.connect(this.ctx.destination);
+        this.compressor.connect(sparkleEQ);
+        sparkleEQ.connect(this.masterGain);
+        this.masterGain.connect(this.ctx.destination);
 
-      this._buildNoiseBuffers();
+        this._buildNoiseBuffers();
+      }
+
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+    } catch {
+      this.ctx = null;
     }
+  }
 
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
-    }
+  _clampFreq(freq) {
+    const nyquist = this.ctx ? this.ctx.sampleRate * 0.45 : 8000;
+    return Math.max(40, Math.min(freq, nyquist));
   }
 
   setEnabled(on) {
@@ -92,26 +101,32 @@ class IceAudioEngine {
     q = 2.5,
     crisp = false,
   }) {
-    const src = this.ctx.createBufferSource();
-    src.buffer = crisp ? this.crispNoiseBuffer : this.noiseBuffer;
-    const offset = Math.random() * 0.3;
+    if (!this.ctx || !this.compressor || !this.noiseBuffer || !this.crispNoiseBuffer) return;
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = crisp ? this.crispNoiseBuffer : this.noiseBuffer;
+      const maxOffset = Math.max(0, src.buffer.duration - duration - 0.03);
+      const offset = Math.random() * maxOffset;
 
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.setValueAtTime(freq, time);
-    filter.Q.setValueAtTime(q, time);
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(this._clampFreq(freq), time);
+      filter.Q.setValueAtTime(q, time);
 
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.linearRampToValueAtTime(gain, time + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.linearRampToValueAtTime(gain, time + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + duration);
 
-    src.connect(filter);
-    filter.connect(g);
-    g.connect(this.compressor);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(this.compressor);
 
-    src.start(time, offset, duration + 0.01);
-    src.stop(time + duration + 0.02);
+      src.start(time, offset, duration + 0.01);
+      src.stop(time + duration + 0.02);
+    } catch {
+      // Ignore audio scheduling errors on restricted devices
+    }
   }
 
   _crystalPing({
@@ -122,23 +137,28 @@ class IceAudioEngine {
     gain = 0.12,
     type = 'triangle',
   }) {
-    const osc = this.ctx.createOscillator();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, time);
-    if (endFreq !== null) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(80, endFreq), time + duration);
+    if (!this.ctx || !this.compressor) return;
+    try {
+      const osc = this.ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.setValueAtTime(this._clampFreq(freq), time);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(this._clampFreq(endFreq), time + duration);
+      }
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.linearRampToValueAtTime(gain, time + 0.0025);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+      osc.connect(g);
+      g.connect(this.compressor);
+
+      osc.start(time);
+      osc.stop(time + duration + 0.01);
+    } catch {
+      // Ignore audio scheduling errors on restricted devices
     }
-
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, time);
-    g.gain.linearRampToValueAtTime(gain, time + 0.0025);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-
-    osc.connect(g);
-    g.connect(this.compressor);
-
-    osc.start(time);
-    osc.stop(time + duration + 0.01);
   }
 
   /**

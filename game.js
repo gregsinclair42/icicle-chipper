@@ -611,6 +611,7 @@
   }
 
   function checkFormationCleared() {
+    if (fallingBodies.length > 0) return;
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (grid[r][c] && BLOCK_DEFS[grid[r][c].type].breakable) {
@@ -619,15 +620,25 @@
       }
     }
     if (regrowDelay < 0) {
-      regrowDelay = 1.15;
+      regrowDelay = 1.35;
+      const nextScene = SCENES[(sceneIdx + 1) % SCENES.length];
       popups.push({
         x: W / 2,
-        y: H / 2 - 12,
-        vy: -10,
-        life: 1.2,
-        maxLife: 1.2,
-        text: 'FORMATION CLEARED!',
+        y: H / 2 - 16,
+        vy: -8,
+        life: 1.35,
+        maxLife: 1.35,
+        text: 'LEVEL CLEARED!',
         color: '#ffd95a',
+      });
+      popups.push({
+        x: W / 2,
+        y: H / 2 - 2,
+        vy: -8,
+        life: 1.35,
+        maxLife: 1.35,
+        text: `NEXT: ${nextScene.name}`,
+        color: '#8ceeff',
       });
       audio.playGem();
     }
@@ -791,7 +802,8 @@
     if (regrowDelay > 0) {
       regrowDelay -= dt;
       if (regrowDelay <= 0) {
-        generateFormation();
+        const nextScene = SCENES[(sceneIdx + 1) % SCENES.length];
+        selectSceneById(nextScene.id);
       }
     }
 

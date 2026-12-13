@@ -400,6 +400,76 @@ class IceAudioEngine {
       });
     });
   }
+
+  /**
+   * Energetic crystalline fanfare when the Frost Hammer unlocks for 10s
+   */
+  playHammerUnlock() {
+    if (!this.enabled) return;
+    this.unlock();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1567.98];
+    notes.forEach((n, idx) => {
+      this._crystalPing({
+        time: now + idx * 0.042,
+        freq: n,
+        duration: 0.18,
+        gain: 0.14,
+        type: 'triangle',
+      });
+    });
+    this._noiseBurst({
+      time: now,
+      duration: 0.08,
+      gain: 0.25,
+      filterType: 'highpass',
+      freq: 4500,
+      q: 1.0,
+      crisp: true,
+    });
+  }
+
+  /**
+   * Subtle crystalline power-down when the 10s Hammer window expires
+   */
+  playHammerExpire() {
+    if (!this.enabled) return;
+    this.unlock();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const notes = [783.99, 659.25, 523.25];
+    notes.forEach((n, idx) => {
+      this._crystalPing({
+        time: now + idx * 0.055,
+        freq: n,
+        duration: 0.12,
+        gain: 0.09,
+        type: 'sine',
+      });
+    });
+  }
+
+  /**
+   * Short dull clink when trying to select locked Hammer
+   */
+  playLocked() {
+    if (!this.enabled) return;
+    this.unlock();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    this._crystalPing({
+      time: now,
+      freq: 220,
+      endFreq: 150,
+      duration: 0.08,
+      gain: 0.14,
+      type: 'triangle',
+    });
+  }
 }
 
 window.IceAudioEngine = IceAudioEngine;

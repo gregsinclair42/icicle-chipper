@@ -43,16 +43,20 @@
       </div>
 
       <div class="hud-actions">
-        <button type="button" id="btn-scene" class="mc-btn" title="Switch ice formation scene (S)">
-          <span id="scene-label">GLACIER CAVE</span>
-        </button>
+        <div class="theme-bar" role="radiogroup" aria-label="Select themed level">
+          <button type="button" class="mc-btn theme-btn active" data-scene="ice" role="radio" aria-checked="true" title="Glacier Cave (Ice)">❄ ICE</button>
+          <button type="button" class="mc-btn theme-btn" data-scene="fire" role="radio" aria-checked="false" title="Fire Caldera (Magma)">🔥 FIRE</button>
+          <button type="button" class="mc-btn theme-btn" data-scene="earth" role="radio" aria-checked="false" title="Earth Cavern (Geode)">🪨 EARTH</button>
+          <button type="button" class="mc-btn theme-btn" data-scene="forest" role="radio" aria-checked="false" title="Forest Canopy (Emerald)">🌲 FOREST</button>
+          <button type="button" class="mc-btn theme-btn" data-scene="cabin" role="radio" aria-checked="false" title="Cabin Eaves (Winter)">🏠 CABIN</button>
+        </div>
         <button type="button" id="btn-mode" class="mc-btn" title="Switch between Endless Zen and 60s Rush">
           <span id="mode-label">ZEN MODE</span>
         </button>
-        <button type="button" id="btn-regrow" class="mc-btn mc-btn-accent" title="Generate a fresh ice formation (R)">
+        <button type="button" id="btn-regrow" class="mc-btn mc-btn-accent" title="Generate a fresh formation (R)">
           REGROW
         </button>
-        <button type="button" id="btn-sound" class="mc-btn mc-btn-icon" aria-pressed="true" title="Toggle crisp ice audio (M)">
+        <button type="button" id="btn-sound" class="mc-btn mc-btn-icon" aria-pressed="true" title="Toggle crisp audio (M)">
           🔊
         </button>
       </div>
@@ -104,10 +108,12 @@
           <canvas class="slot-icon" data-icon="diamond" width="32" height="32"></canvas>
           <span class="slot-name">DIAMOND</span>
         </button>
-        <button type="button" class="hotbar-slot" data-tool="hammer" role="radio" aria-checked="false" title="Frost Hammer [3] — Heavy shockwave breaks nearby icicles">
+        <button type="button" class="hotbar-slot locked" id="slot-hammer" data-tool="hammer" role="radio" aria-checked="false" title="Frost Hammer [3] — Land 12 pickaxe combo hits to unlock for 10 seconds!">
           <span class="slot-key">3</span>
+          <span class="slot-badge" id="hammer-badge">🔒 0/12</span>
           <canvas class="slot-icon" data-icon="hammer" width="32" height="32"></canvas>
           <span class="slot-name">HAMMER</span>
+          <span class="slot-meter" aria-hidden="true"><span class="slot-meter-fill" id="hammer-meter"></span></span>
         </button>
         <button type="button" class="hotbar-slot" data-tool="snowball" role="radio" aria-checked="false" title="Ice Slingshot [4] — Toss snowballs to knock down hanging icicles">
           <span class="slot-key">4</span>

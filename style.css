@@ -129,6 +129,45 @@ body {
   flex-wrap: wrap;
 }
 
+.theme-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.theme-btn {
+  padding: 6px 7px;
+  font-size: 8px;
+}
+
+.theme-btn.active {
+  background: #287a9e;
+  border-color: var(--ice-cyan);
+  box-shadow:
+    inset 2px 2px 0 #62c8ed,
+    inset -2px -2px 0 #154c66;
+  color: #ffffff;
+}
+
+.theme-btn[data-scene="fire"].active {
+  background: #a83219;
+  border-color: #ff9a3c;
+  box-shadow: inset 2px 2px 0 #ff7e47, inset -2px -2px 0 #63190a;
+}
+
+.theme-btn[data-scene="earth"].active {
+  background: #785535;
+  border-color: #e3c698;
+  box-shadow: inset 2px 2px 0 #b88a5e, inset -2px -2px 0 #47301c;
+}
+
+.theme-btn[data-scene="forest"].active {
+  background: #247544;
+  border-color: #7be39d;
+  box-shadow: inset 2px 2px 0 #4ec27a, inset -2px -2px 0 #134728;
+}
+
 /* Minecraft-style Beveled Pixel Button */
 .mc-btn {
   appearance: none;
@@ -356,6 +395,64 @@ body {
     inset 2px 2px 0 #5fb8d4,
     inset -2px -2px 0 #173040,
     0 0 10px rgba(126, 232, 255, 0.35);
+}
+
+.hotbar-slot.locked {
+  opacity: 0.62;
+  background: #252b38;
+  border-color: #121620;
+  cursor: not-allowed;
+}
+
+.hotbar-slot.locked .slot-icon {
+  filter: grayscale(0.75) brightness(0.75);
+}
+
+.hotbar-slot.unlocked {
+  border-color: var(--gold);
+  box-shadow:
+    inset 2px 2px 0 #ffe380,
+    inset -2px -2px 0 #8a5c0f,
+    0 0 12px rgba(255, 217, 90, 0.55);
+}
+
+.slot-badge {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  z-index: 2;
+  font-size: 6px;
+  line-height: 1;
+  padding: 2px 3px;
+  background: rgba(11, 16, 26, 0.92);
+  color: #d8ecff;
+  border: 1px solid #3c4d6e;
+}
+
+.hotbar-slot.unlocked .slot-badge {
+  color: var(--gold);
+  border-color: #c99622;
+}
+
+.slot-meter {
+  width: 100%;
+  height: 4px;
+  background: #141924;
+  border: 1px solid #0a0e16;
+  overflow: hidden;
+  margin-top: 1px;
+}
+
+.slot-meter-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: #5ec8eb;
+  transition: width 80ms linear;
+}
+
+.hotbar-slot.unlocked .slot-meter-fill {
+  background: var(--gold);
 }
 
 .slot-key {

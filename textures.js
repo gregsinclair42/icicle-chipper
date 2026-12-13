@@ -34,6 +34,7 @@ class PixelTextures {
   }
 
   _generateAll() {
+    // ── Ice / Glacier Theme ──
     this.tiles.ice = this._makeIceBlock(101, ['#8adcf7', '#9de6fc', '#79cef0', '#b5f1ff'], '#e6fbff', '#5cb4db', 0.88);
     this.tiles.packed = this._makeIceBlock(202, ['#6aa9e6', '#7cb8f0', '#5b96d4', '#94cbf7'], '#d6f2ff', '#487cb8', 1.0);
     this.tiles.blue = this._makeIceBlock(303, ['#3972d9', '#4986eb', '#2d5ec0', '#63a1ff'], '#b8dcff', '#214696', 1.0);
@@ -46,6 +47,39 @@ class PixelTextures {
     this.tiles.icicle_mid = this._makeIcicleTile('mid');
     this.tiles.icicle_tip = this._makeIcicleTile('tip');
     this.tiles.icicle_single = this._makeIcicleTile('single');
+
+    // ── Fire Caldera Theme ──
+    this.tiles.fire_1 = this._makeIceBlock(1101, ['#ff9a3c', '#ffb347', '#f07c24', '#ffd06b'], '#fff2b2', '#b84214', 0.94);
+    this.tiles.fire_2 = this._makeIceBlock(1202, ['#e04f26', '#f26429', '#c43a18', '#ff8547'], '#ffcf87', '#821c0c', 1.0);
+    this.tiles.fire_3 = this._makeIceBlock(1303, ['#4f2036', '#692944', '#3b1528', '#ff642e'], '#ffaa54', '#260b19', 1.0);
+    this.tiles.fire_anchor = this._makeThemedStoneBlock(1404, ['#2e222b', '#241a22', '#3a2b36', '#1c141b', '#473340'], '#120b10', '#594152');
+    this.tiles.fire_floor = this._makeFloorBlock(1505, ['#38262e', '#2d1e25', '#472f38', '#e6531e'], '#ff8833', '#1c1217');
+    this.tiles.fire_icicle_base = this._makeIcicleTile('base', ['#ff9436', '#fff2b2', '#ffd166', '#9e260e', '#d94816', '#ffe48f']);
+    this.tiles.fire_icicle_mid = this._makeIcicleTile('mid', ['#ff9436', '#fff2b2', '#ffd166', '#9e260e', '#d94816', '#ffe48f']);
+    this.tiles.fire_icicle_tip = this._makeIcicleTile('tip', ['#ff9436', '#fff2b2', '#ffd166', '#9e260e', '#d94816', '#ffe48f']);
+    this.tiles.fire_icicle_single = this._makeIcicleTile('single', ['#ff9436', '#fff2b2', '#ffd166', '#9e260e', '#d94816', '#ffe48f']);
+
+    // ── Earth Cavern Theme ──
+    this.tiles.earth_1 = this._makeIceBlock(2101, ['#d6b685', '#e3c698', '#c29e6b', '#edd6ae'], '#fff4de', '#8f6f44', 0.96);
+    this.tiles.earth_2 = this._makeIceBlock(2202, ['#b07a4f', '#c28b5e', '#99663e', '#d19e73'], '#f0cfa8', '#6b4324', 1.0);
+    this.tiles.earth_3 = this._makeIceBlock(2303, ['#7d56a8', '#956bc4', '#65428c', '#b388e3'], '#ebd6ff', '#422861', 1.0);
+    this.tiles.earth_anchor = this._makeThemedStoneBlock(2404, ['#5c5349', '#4f473e', '#6b6156', '#423b33', '#786d61'], '#2e2923', '#8c8073');
+    this.tiles.earth_floor = this._makeFloorBlock(2505, ['#706354', '#615648', '#807261', '#544a3e'], '#9e8e7b', '#3d352c');
+    this.tiles.earth_icicle_base = this._makeIcicleTile('base', ['#c9a473', '#f5e4c6', '#e0c094', '#705332', '#9c774d', '#edd2ab']);
+    this.tiles.earth_icicle_mid = this._makeIcicleTile('mid', ['#c9a473', '#f5e4c6', '#e0c094', '#705332', '#9c774d', '#edd2ab']);
+    this.tiles.earth_icicle_tip = this._makeIcicleTile('tip', ['#c9a473', '#f5e4c6', '#e0c094', '#705332', '#9c774d', '#edd2ab']);
+    this.tiles.earth_icicle_single = this._makeIcicleTile('single', ['#c9a473', '#f5e4c6', '#e0c094', '#705332', '#9c774d', '#edd2ab']);
+
+    // ── Forest Canopy Theme ──
+    this.tiles.forest_1 = this._makeIceBlock(3101, ['#7be39d', '#94f0b2', '#61cc85', '#b8f7cb'], '#e8fff0', '#389159', 0.9);
+    this.tiles.forest_2 = this._makeIceBlock(3202, ['#45b578', '#56c789', '#359c64', '#70db9f'], '#ccf7de', '#216e44', 1.0);
+    this.tiles.forest_3 = this._makeIceBlock(3303, ['#248766', '#2fa17b', '#1a6e52', '#47bf97'], '#a8f0d8', '#114a37', 1.0);
+    this.tiles.forest_anchor = this._makeLeafWoodBlock(3404);
+    this.tiles.forest_floor = this._makeFloorBlock(3505, ['#4e8f44', '#417d38', '#5ea352', '#386b30'], '#7ec76b', '#3d2a1b');
+    this.tiles.forest_icicle_base = this._makeIcicleTile('base', ['#6ee3a0', '#e3ffef', '#a8f5c8', '#24754a', '#42b073', '#c7fae0']);
+    this.tiles.forest_icicle_mid = this._makeIcicleTile('mid', ['#6ee3a0', '#e3ffef', '#a8f5c8', '#24754a', '#42b073', '#c7fae0']);
+    this.tiles.forest_icicle_tip = this._makeIcicleTile('tip', ['#6ee3a0', '#e3ffef', '#a8f5c8', '#24754a', '#42b073', '#c7fae0']);
+    this.tiles.forest_icicle_single = this._makeIcicleTile('single', ['#6ee3a0', '#e3ffef', '#a8f5c8', '#24754a', '#42b073', '#c7fae0']);
 
     for (let stage = 1; stage <= 7; stage++) {
       this.cracks.push(this._makeCrackOverlay(stage));
@@ -170,8 +204,60 @@ class PixelTextures {
     return c;
   }
 
-  _makeIcicleTile(part) {
+  _makeThemedStoneBlock(seed, shades, seam, hi) {
     const { c, ctx } = this._makeCanvas(16, 16);
+    const rand = this._rng(seed);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        this._px(ctx, x, y, shades[Math.floor(rand() * shades.length)]);
+      }
+    }
+    this._px(ctx, 0, 7, seam, 16, 1);
+    this._px(ctx, 0, 15, seam, 16, 1);
+    this._px(ctx, 8, 0, seam, 1, 7);
+    this._px(ctx, 3, 8, seam, 1, 7);
+    this._px(ctx, 12, 8, seam, 1, 7);
+    this._px(ctx, 1, 1, hi, 6, 1);
+    this._px(ctx, 9, 1, hi, 6, 1);
+    this._px(ctx, 4, 9, hi, 7, 1);
+    return c;
+  }
+
+  _makeLeafWoodBlock(seed) {
+    const { c, ctx } = this._makeCanvas(16, 16);
+    const rand = this._rng(seed);
+    const bark = ['#4a3320', '#593e27', '#3d2919', '#66482e'];
+    const leaves = ['#2f6e33', '#3c853f', '#255928', '#4b9c4e'];
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const isLeaf = y < 9 || (y < 13 && (x + y) % 3 !== 0 && rand() < 0.65);
+        const pal = isLeaf ? leaves : bark;
+        this._px(ctx, x, y, pal[Math.floor(rand() * pal.length)]);
+      }
+    }
+    this._px(ctx, 0, 15, '#26180d', 16, 1);
+    this._px(ctx, 0, 0, '#5fb861', 16, 1);
+    return c;
+  }
+
+  _makeFloorBlock(seed, shades, topCol, botCol) {
+    const { c, ctx } = this._makeCanvas(16, 16);
+    const rand = this._rng(seed);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        this._px(ctx, x, y, shades[Math.floor(rand() * shades.length)]);
+      }
+    }
+    this._px(ctx, 0, 0, topCol, 16, 2);
+    this._px(ctx, 0, 14, botCol, 16, 2);
+    return c;
+  }
+
+  _makeIcicleTile(part, colors = null) {
+    const { c, ctx } = this._makeCanvas(16, 16);
+    const [baseCol, rimCol, leftCol, shadowCol, rightCol, sparkleCol] = colors || [
+      '#8ee4ff', '#e8fcff', '#bff3ff', '#4a98cf', '#66bae8', '#d6f9ff',
+    ];
 
     // Width profile per row (y = 0..15)
     for (let y = 0; y < 16; y++) {
@@ -193,17 +279,17 @@ class PixelTextures {
       const x0 = 8 - halfW;
       const x1 = 8 + halfW - 1;
       for (let x = x0; x <= x1; x++) {
-        let col = '#8ee4ff';
+        let col = baseCol;
         if (x === x0) {
-          col = '#e8fcff'; // bright left rim
+          col = rimCol; // bright left rim
         } else if (x === x0 + 1) {
-          col = '#bff3ff';
+          col = leftCol;
         } else if (x === x1) {
-          col = '#4a98cf'; // crisp right shadow
+          col = shadowCol; // crisp right shadow
         } else if (x === x1 - 1) {
-          col = '#66bae8';
+          col = rightCol;
         } else if ((x + y) % 5 === 0) {
-          col = '#d6f9ff'; // crystalline facet sparkle
+          col = sparkleCol; // crystalline facet sparkle
         }
         this._px(ctx, x, y, col);
       }

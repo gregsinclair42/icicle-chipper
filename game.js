@@ -1,35 +1,130 @@
 /**
  * ICICLE CHIPPER — Main Game Simulation & Pixel Renderer
- * Grid: 24 columns x 13.5 rows (384 x 216 internal pixel resolution, 16px tiles)
+ * Grid: 24 columns x 13 rows (384 x 216 internal pixel resolution, 16px tiles)
  */
 (() => {
   const TILE = 16;
   const COLS = 24;
-  const ROWS = 13; // 13 * 16 = 208px, plus 8px snow ground lip = 216px
+  const ROWS = 13;
   const W = COLS * TILE; // 384
   const H = 216;
   const FLOOR_Y = H - 14;
 
+  const HAMMER_THRESHOLD = 12; // consecutive pickaxe combo hits required
+  const HAMMER_DURATION = 10.0; // seconds unlocked
+
   const BLOCK_DEFS = {
-    ice:    { hp: 2, hardness: 1.0, points: 10, color: '#9ee6ff', breakable: true, isIce: true },
-    packed: { hp: 4, hardness: 1.3, points: 25, color: '#78b8f0', breakable: true, isIce: true },
-    blue:   { hp: 7, hardness: 1.65, points: 55, color: '#4584eb', breakable: true, isIce: true },
-    icicle: { hp: 2, hardness: 0.9, points: 15, color: '#b5f3ff', breakable: true, isIcicle: true },
-    stone:  { hp: 999, hardness: 2.0, points: 0, color: '#4d5b70', breakable: false, anchor: true },
-    spruce: { hp: 999, hardness: 2.0, points: 0, color: '#69472c', breakable: false, anchor: true },
+    ice:    { hp: 2, hardness: 1.0, points: 10, breakable: true, isIce: true },
+    packed: { hp: 4, hardness: 1.3, points: 25, breakable: true, isIce: true },
+    blue:   { hp: 7, hardness: 1.65, points: 55, breakable: true, isIce: true },
+    icicle: { hp: 2, hardness: 0.9, points: 15, breakable: true, isIcicle: true },
+    stone:  { hp: 999, hardness: 2.0, points: 0, breakable: false, anchor: true },
+    spruce: { hp: 999, hardness: 2.0, points: 0, breakable: false, anchor: true },
   };
 
   const TOOLS = {
-    iron:     { name: 'IRON ICE PICK', damage: 1, cooldown: 0.14, splash: 0, tip: 'IRON ICE PICK — Crisp precision chipping & icicle snapping' },
-    diamond:  { name: 'DIAMOND PICKAXE', damage: 2, cooldown: 0.12, splash: 1, tip: 'DIAMOND PICKAXE — Cuts dense Blue Ice fast & cracks neighbors' },
-    hammer:   { name: 'FROST HAMMER', damage: 3, cooldown: 0.34, splash: 2, tip: 'FROST HAMMER — Heavy shockwave shakes loose nearby icicles!' },
-    snowball: { name: 'SNOWBALL TOSS', damage: 2, cooldown: 0.22, splash: 0, tip: 'SNOWBALL TOSS — Launch snowballs to snap hanging icicles!' },
+    iron:     { name: 'IRON ICE PICK', damage: 1, cooldown: 0.14, splash: 0, isPickaxe: true, tip: 'IRON ICE PICK — Crisp chipping & builds Hammer combo!' },
+    diamond:  { name: 'DIAMOND PICKAXE', damage: 2, cooldown: 0.12, splash: 1, isPickaxe: true, tip: 'DIAMOND PICKAXE — Cuts dense crystal fast & builds Hammer combo!' },
+    hammer:   { name: 'FROST HAMMER', damage: 3, cooldown: 0.34, splash: 2, isPickaxe: false, tip: 'FROST HAMMER — Heavy shockwave! Unlocked for 10s via 12 pickaxe combo hits.' },
+    snowball: { name: 'SNOWBALL TOSS', damage: 2, cooldown: 0.22, splash: 0, isPickaxe: false, tip: 'SNOWBALL TOSS — Launch snowballs to knock down hanging icicles!' },
   };
 
   const SCENES = [
-    { id: 'cave', name: 'GLACIER CAVE', skyTop: '#0b1830', skyMid: '#152e52', skyBot: '#21476e', aurora: true },
-    { id: 'cabin', name: 'CABIN EAVES', skyTop: '#132445', skyMid: '#244775', skyBot: '#4674a3', aurora: false },
-    { id: 'arch', name: 'FROZEN ARCH', skyTop: '#081326', skyMid: '#12274a', skyBot: '#1c4066', aurora: true },
+    {
+      id: 'ice',
+      name: 'GLACIER CAVE',
+      skyTop: '#0b1830',
+      skyMid: '#152e52',
+      skyBot: '#21476e',
+      mountainCol: '#183252',
+      aurora: true,
+      ambientKind: 'snow',
+      dripCol: '#c2f3ff',
+      shockCol: '180, 245, 255',
+      shardPalette: ['#9ee6ff', '#d8fbff', '#ffffff', '#63bce8'],
+      tiles: {
+        ice: 'ice', packed: 'packed', blue: 'blue',
+        anchor: 'stone', floor: 'snow',
+        icicle_base: 'icicle_base', icicle_mid: 'icicle_mid',
+        icicle_tip: 'icicle_tip', icicle_single: 'icicle_single',
+      },
+    },
+    {
+      id: 'fire',
+      name: 'FIRE CALDERA',
+      skyTop: '#1f080d',
+      skyMid: '#471216',
+      skyBot: '#7d2415',
+      mountainCol: '#360d12',
+      aurora: false,
+      ambientKind: 'embers',
+      dripCol: '#ffb84d',
+      shockCol: '255, 170, 75',
+      shardPalette: ['#ff9a3c', '#ffd966', '#ff5722', '#fff0b3'],
+      tiles: {
+        ice: 'fire_1', packed: 'fire_2', blue: 'fire_3',
+        anchor: 'fire_anchor', floor: 'fire_floor',
+        icicle_base: 'fire_icicle_base', icicle_mid: 'fire_icicle_mid',
+        icicle_tip: 'fire_icicle_tip', icicle_single: 'fire_icicle_single',
+      },
+    },
+    {
+      id: 'earth',
+      name: 'EARTH CAVERN',
+      skyTop: '#14110f',
+      skyMid: '#26201b',
+      skyBot: '#3d332a',
+      mountainCol: '#241e19',
+      aurora: false,
+      ambientKind: 'dust',
+      dripCol: '#d9c5a0',
+      shockCol: '235, 205, 155',
+      shardPalette: ['#e3c698', '#c28b5e', '#b388e3', '#f5e4c6'],
+      tiles: {
+        ice: 'earth_1', packed: 'earth_2', blue: 'earth_3',
+        anchor: 'earth_anchor', floor: 'earth_floor',
+        icicle_base: 'earth_icicle_base', icicle_mid: 'earth_icicle_mid',
+        icicle_tip: 'earth_icicle_tip', icicle_single: 'earth_icicle_single',
+      },
+    },
+    {
+      id: 'forest',
+      name: 'FOREST CANOPY',
+      skyTop: '#081c19',
+      skyMid: '#12382f',
+      skyBot: '#1f5745',
+      mountainCol: '#0f2b22',
+      aurora: false,
+      ambientKind: 'fireflies',
+      dripCol: '#a8f5c8',
+      shockCol: '130, 245, 175',
+      shardPalette: ['#7be39d', '#b8f7cb', '#45b578', '#e8fff0'],
+      tiles: {
+        ice: 'forest_1', packed: 'forest_2', blue: 'forest_3',
+        anchor: 'forest_anchor', floor: 'forest_floor',
+        icicle_base: 'forest_icicle_base', icicle_mid: 'forest_icicle_mid',
+        icicle_tip: 'forest_icicle_tip', icicle_single: 'forest_icicle_single',
+      },
+    },
+    {
+      id: 'cabin',
+      name: 'CABIN EAVES',
+      skyTop: '#132445',
+      skyMid: '#244775',
+      skyBot: '#4674a3',
+      mountainCol: '#1b385c',
+      aurora: false,
+      ambientKind: 'snow',
+      dripCol: '#c2f3ff',
+      shockCol: '180, 245, 255',
+      shardPalette: ['#9ee6ff', '#d8fbff', '#ffffff', '#63bce8'],
+      tiles: {
+        ice: 'ice', packed: 'packed', blue: 'blue',
+        anchor: 'spruce', floor: 'snow',
+        icicle_base: 'icicle_base', icicle_mid: 'icicle_mid',
+        icicle_tip: 'icicle_tip', icicle_single: 'icicle_single',
+      },
+    },
   ];
 
   // DOM references
@@ -45,11 +140,13 @@
   const elCombo = document.getElementById('stat-combo');
   const elTimerPill = document.getElementById('timer-pill');
   const elTimer = document.getElementById('stat-timer');
-  const elSceneLabel = document.getElementById('scene-label');
   const elModeLabel = document.getElementById('mode-label');
   const elStartHint = document.getElementById('start-hint');
   const elToolTip = document.getElementById('tool-tip');
   const elSoundBtn = document.getElementById('btn-sound');
+  const elSlotHammer = document.getElementById('slot-hammer');
+  const elHammerBadge = document.getElementById('hammer-badge');
+  const elHammerMeter = document.getElementById('hammer-meter');
   const elRushOverlay = document.getElementById('rush-overlay');
   const elRushScore = document.getElementById('rush-score');
   const elRushIcicles = document.getElementById('rush-icicles');
@@ -63,6 +160,7 @@
   let grid = [];
   let sceneIdx = 0;
   let currentTool = 'iron';
+  let lastPickaxe = 'iron';
   let mode = 'zen'; // 'zen' | 'rush'
   let rushTimeLeft = 60;
   let rushActive = false;
@@ -75,30 +173,36 @@
   let comboTimer = 0;
   let hasInteracted = false;
 
+  // Pickaxe combo -> 10-second Hammer unlock state
+  let hammerCharge = 0;
+  let hammerTimeLeft = 0; // > 0 means unlocked
+
   // Entities
-  let fallingBodies = []; // detached icicles or calved ice blocks
+  let fallingBodies = [];
   let snowballs = [];
   let particles = [];
   let popups = [];
-  let snowflakes = [];
+  let ambientMotes = [];
   let waterDrips = [];
   let shockwaves = [];
 
   // Pointer & animation state
   const pointer = { x: W / 2, y: H / 2, inside: false, down: false };
-  let swingAnim = 0; // 0..1
+  let swingAnim = 0;
   let chipCooldown = 0;
   let shakeTime = 0;
   let shakeAmp = 0;
   let regrowDelay = -1;
   let timeAcc = 0;
 
-  // Background pause control (Modern Web Guidance)
   let rafId = null;
   let lastFrameTime = 0;
   let paused = false;
 
-  // Render hotbar tool icons from procedural pixel sprites
+  function activeScene() {
+    return SCENES[sceneIdx];
+  }
+
   function populateHotbarIcons() {
     document.querySelectorAll('.slot-icon').forEach((iconCanvas) => {
       const key = iconCanvas.dataset.icon;
@@ -111,16 +215,17 @@
     });
   }
 
-  function initSnowflakes() {
-    snowflakes = [];
+  function initAmbientMotes() {
+    ambientMotes = [];
     for (let i = 0; i < 42; i++) {
-      snowflakes.push({
+      ambientMotes.push({
         x: Math.random() * W,
         y: Math.random() * H,
         vy: 10 + Math.random() * 18,
         vx: -4 + Math.random() * 8,
         size: Math.random() < 0.28 ? 2 : 1,
         alpha: 0.35 + Math.random() * 0.55,
+        phase: Math.random() * Math.PI * 2,
       });
     }
   }
@@ -139,10 +244,14 @@
 
   function maybeGem(chance) {
     if (Math.random() > chance) return null;
+    const sc = activeScene().id;
     const r = Math.random();
-    if (r < 0.35) return 'diamond';
-    if (r < 0.62) return 'emerald';
-    if (r < 0.84) return 'amethyst';
+    if (sc === 'fire') return r < 0.55 ? 'gold' : 'amethyst';
+    if (sc === 'earth') return r < 0.5 ? 'amethyst' : 'gold';
+    if (sc === 'forest') return r < 0.65 ? 'emerald' : 'gold';
+    if (r < 0.38) return 'diamond';
+    if (r < 0.65) return 'emerald';
+    if (r < 0.85) return 'amethyst';
     return 'gold';
   }
 
@@ -154,17 +263,15 @@
     waterDrips = [];
     regrowDelay = -1;
 
-    const scene = SCENES[sceneIdx].id;
+    const sc = activeScene().id;
 
-    if (scene === 'cave') {
-      // Top stone cave ceiling (1-2 rows)
+    if (sc === 'ice') {
       for (let c = 0; c < COLS; c++) {
         grid[0][c] = makeCell('stone');
         if (c < 3 || c > COLS - 4 || Math.random() < 0.38) {
           grid[1][c] = makeCell('stone');
         }
       }
-      // Thick glacial ice shelf hanging from ceiling
       for (let c = 1; c < COLS - 1; c++) {
         const startR = grid[1][c] ? 2 : 1;
         const depth = 2 + Math.floor(Math.random() * 3) + (c < 4 || c > COLS - 5 ? 2 : 0);
@@ -174,30 +281,66 @@
           grid[r][c] = makeCell(type, { gem: maybeGem(type === 'blue' ? 0.28 : 0.08) });
         }
       }
-      // Long dramatic hanging icicles!
+      addHangingIcicles(0.78, 2, 5);
+    } else if (sc === 'fire') {
+      // Volcanic basalt arch with glowing magma crystal clusters & long lava stalactites
+      for (let c = 0; c < COLS; c++) {
+        grid[0][c] = makeCell('stone');
+      }
+      for (let r = 1; r < 5; r++) {
+        grid[r][0] = makeCell('stone');
+        grid[r][COLS - 1] = makeCell('stone');
+      }
       for (let c = 1; c < COLS - 1; c++) {
-        let bottomR = -1;
-        for (let r = 0; r < ROWS - 2; r++) {
-          if (grid[r][c]) bottomR = r;
-        }
-        if (bottomR >= 0 && Math.random() < 0.78) {
-          const icicleLen = 2 + Math.floor(Math.random() * 5);
-          for (let k = 1; k <= icicleLen; k++) {
-            const rr = bottomR + k;
-            if (rr < ROWS - 2) {
-              grid[rr][c] = makeCell('icicle');
-            }
-          }
+        const norm = Math.abs((c - (COLS - 1) / 2) / ((COLS - 1) / 2));
+        const archDepth = Math.round(1.5 + norm * norm * 3.8);
+        for (let r = 1; r <= archDepth; r++) {
+          const roll = Math.random();
+          const type = r === 1 && roll < 0.45 ? 'blue' : roll < 0.55 ? 'packed' : 'ice';
+          grid[r][c] = makeCell(type, { gem: maybeGem(0.14) });
         }
       }
-    } else if (scene === 'cabin') {
-      // Cozy slanted Minecraft spruce cabin roof eave
+      addHangingIcicles(0.84, 2, 5);
+    } else if (sc === 'earth') {
+      // Deep stepped cavern strata with amethyst geodes and limestone stalactites
+      for (let c = 0; c < COLS; c++) {
+        grid[0][c] = makeCell('stone');
+        if (Math.sin(c * 0.55) > 0.2) grid[1][c] = makeCell('stone');
+      }
+      for (let c = 1; c < COLS - 1; c++) {
+        const startR = grid[1][c] ? 2 : 1;
+        const depth = 2 + Math.floor(Math.abs(Math.cos(c * 0.4)) * 3);
+        for (let r = startR; r < Math.min(startR + depth, 6); r++) {
+          const type = r === startR ? 'blue' : r === startR + 1 ? 'packed' : 'ice';
+          grid[r][c] = makeCell(type, { gem: maybeGem(type === 'blue' ? 0.24 : 0.09) });
+        }
+      }
+      addHangingIcicles(0.8, 2, 5);
+    } else if (sc === 'forest') {
+      // Overhanging leafy canopy branches with emerald dew crystals & vine icicles
+      for (let c = 0; c < COLS; c++) {
+        grid[0][c] = makeCell('stone');
+        if (c % 5 === 0 || c % 5 === 1 || c < 2 || c > COLS - 3) {
+          grid[1][c] = makeCell('stone');
+        }
+      }
+      for (let c = 1; c < COLS - 1; c++) {
+        const startR = grid[1][c] ? 2 : 1;
+        const depth = 1 + Math.floor(Math.random() * 3);
+        for (let r = startR; r < Math.min(startR + depth, 5); r++) {
+          const roll = Math.random();
+          const type = roll < 0.25 ? 'blue' : roll < 0.58 ? 'packed' : 'ice';
+          grid[r][c] = makeCell(type, { gem: maybeGem(0.16) });
+        }
+      }
+      addHangingIcicles(0.88, 2, 6);
+    } else {
+      // Cabin eaves
       for (let c = 0; c < COLS; c++) {
         const roofRow = c < 2 || c > COLS - 3 ? 2 : 1;
         for (let r = 0; r <= roofRow; r++) {
           grid[r][c] = makeCell('spruce');
         }
-        // Ice dam under the eaves
         const iceDepth = 1 + (Math.random() < 0.55 ? 1 : 0) + (Math.random() < 0.25 ? 1 : 0);
         for (let k = 1; k <= iceDepth; k++) {
           const rr = roofRow + k;
@@ -207,45 +350,41 @@
           }
         }
       }
-      // Dense curtains of long roof icicles
-      for (let c = 1; c < COLS - 1; c++) {
-        let bottomR = -1;
-        for (let r = 0; r < ROWS - 2; r++) {
-          if (grid[r][c]) bottomR = r;
-        }
-        if (bottomR >= 0 && Math.random() < 0.88) {
-          const len = 2 + Math.floor(Math.random() * 5);
-          for (let k = 1; k <= len; k++) {
-            if (bottomR + k < ROWS - 2) {
-              grid[bottomR + k][c] = makeCell('icicle');
-            }
+      addHangingIcicles(0.88, 2, 5);
+    }
+  }
+
+  function addHangingIcicles(chance, minLen, maxLen) {
+    for (let c = 1; c < COLS - 1; c++) {
+      let bottomR = -1;
+      for (let r = 0; r < ROWS - 2; r++) {
+        if (grid[r][c]) bottomR = r;
+      }
+      if (bottomR >= 0 && Math.random() < chance) {
+        const len = minLen + Math.floor(Math.random() * (maxLen - minLen + 1));
+        for (let k = 1; k <= len; k++) {
+          if (bottomR + k < ROWS - 2) {
+            grid[bottomR + k][c] = makeCell('icicle');
           }
         }
       }
+    }
+  }
+
+  function updateHammerUI() {
+    const unlocked = hammerTimeLeft > 0;
+    elSlotHammer.classList.toggle('locked', !unlocked);
+    elSlotHammer.classList.toggle('unlocked', unlocked);
+    elSlotHammer.setAttribute('aria-disabled', String(!unlocked));
+
+    if (unlocked) {
+      elHammerBadge.textContent = `⚡ ${hammerTimeLeft.toFixed(1)}s`;
+      const pct = Math.max(0, Math.min(100, (hammerTimeLeft / HAMMER_DURATION) * 100));
+      elHammerMeter.style.width = `${pct}%`;
     } else {
-      // Frozen Arch: stone pillars on sides + arched glacial ice bridge + hanging icicles
-      for (let c = 0; c < COLS; c++) {
-        grid[0][c] = makeCell('stone');
-      }
-      for (let r = 1; r < 6; r++) {
-        grid[r][0] = makeCell('stone');
-        grid[r][COLS - 1] = makeCell('stone');
-      }
-      for (let c = 1; c < COLS - 1; c++) {
-        const norm = Math.abs((c - (COLS - 1) / 2) / ((COLS - 1) / 2));
-        const archDepth = Math.round(1 + norm * norm * 4.2);
-        for (let r = 1; r <= archDepth; r++) {
-          const t = r === 1 ? 'blue' : Math.random() < 0.55 ? 'packed' : 'ice';
-          grid[r][c] = makeCell(t, { gem: maybeGem(0.14) });
-        }
-        if (Math.random() < 0.82) {
-          const len = 2 + Math.floor(Math.random() * 4);
-          for (let k = 1; k <= len; k++) {
-            const rr = archDepth + k;
-            if (rr < ROWS - 2) grid[rr][c] = makeCell('icicle');
-          }
-        }
-      }
+      elHammerBadge.textContent = `🔒 ${hammerCharge}/${HAMMER_THRESHOLD}`;
+      const pct = Math.max(0, Math.min(100, (hammerCharge / HAMMER_THRESHOLD) * 100));
+      elHammerMeter.style.width = `${pct}%`;
     }
   }
 
@@ -267,11 +406,13 @@
     } else {
       elTimerPill.hidden = true;
     }
+
+    updateHammerUI();
   }
 
   function addScore(pts, x, y, labelOverride = null) {
-    combo = Math.min(12, combo + 1);
-    comboTimer = 2.1;
+    combo = Math.min(25, combo + 1);
+    comboTimer = 2.4;
     const mult = combo >= 8 ? 3 : combo >= 4 ? 2 : 1;
     const total = pts * mult;
     score += total;
@@ -288,8 +429,33 @@
     });
   }
 
-  function spawnIceParticles(cx, cy, color, count = 10, speed = 75) {
-    const palette = [color, '#d8fbff', '#ffffff', '#63bce8'];
+  function recordPickaxeHit(px, py) {
+    // Only build charge when Hammer is not currently unlocked
+    if (hammerTimeLeft > 0) return;
+
+    comboTimer = Math.max(comboTimer, 2.6);
+    hammerCharge = Math.min(HAMMER_THRESHOLD, hammerCharge + 1);
+
+    if (hammerCharge >= HAMMER_THRESHOLD) {
+      hammerTimeLeft = HAMMER_DURATION;
+      hammerCharge = 0;
+      audio.playHammerUnlock();
+      popups.push({
+        x: Math.max(70, Math.min(W - 70, px)),
+        y: Math.max(26, py - 14),
+        vy: -16,
+        life: 1.35,
+        maxLife: 1.35,
+        text: 'HAMMER UNLOCKED! 10s',
+        color: '#ffd95a',
+      });
+      elToolTip.textContent = 'FROST HAMMER UNLOCKED FOR 10s! Press [3] or click HAMMER!';
+    }
+    updateHammerUI();
+  }
+
+  function spawnIceParticles(cx, cy, count = 10, speed = 75, overrideColor = null) {
+    const palette = overrideColor ? [overrideColor, '#ffffff', '#ffd95a'] : activeScene().shardPalette;
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const spd = (0.3 + Math.random() * 0.9) * speed;
@@ -329,32 +495,26 @@
       audio.playShatter(0.95);
     }
 
-    spawnIceParticles(cx, cy, def.color, def.isIcicle ? 10 : 14, 82);
+    spawnIceParticles(cx, cy, def.isIcicle ? 10 : 14, 82);
     addScore(def.points, cx, cy - 4);
     triggerShake(def.isIcicle ? 1.8 : 2.5, 0.1);
 
     if (cell.gem) {
       audio.playGem();
-      spawnIceParticles(cx, cy, '#ffd95a', 14, 95);
+      spawnIceParticles(cx, cy, 14, 95, '#ffd95a');
       addScore(75, cx, cy - 14, `GEM +${75 * (combo >= 4 ? 2 : 1)}`);
     }
 
-    // After removing a cell, check structural support for icicles & overhanging ice!
     if (cause !== 'fall') {
       detachUnsupported();
       checkFormationCleared();
     }
   }
 
-  /**
-   * Finds all cells still structurally connected to anchor blocks (stone/spruce),
-   * and detaches unsupported icicles (vertical chain) and calved ice blocks!
-   */
   function detachUnsupported() {
     const supported = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
     const queue = [];
 
-    // Anchors are always supported
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const cell = grid[r][c];
@@ -365,20 +525,16 @@
       }
     }
 
-    // BFS: solid ice blocks support orthogonally adjacent solid ice blocks;
-    // icicles are ONLY supported from directly above (r - 1, c)!
     while (queue.length > 0) {
       const [r, c] = queue.shift();
       const curr = grid[r][c];
       const currDef = BLOCK_DEFS[curr.type];
 
-      // Cell directly below (supports both icicles and ice blocks)
       if (r + 1 < ROWS && grid[r + 1][c] && !supported[r + 1][c]) {
         supported[r + 1][c] = true;
         queue.push([r + 1, c]);
       }
 
-      // Solid blocks (anchor or ice) can also support neighboring solid ice blocks
       if (!currDef.isIcicle) {
         const dirs = [[-1, 0], [0, -1], [0, 1]];
         for (const [dr, dc] of dirs) {
@@ -394,7 +550,6 @@
       }
     }
 
-    // Collect contiguous unsupported vertical icicle spears first
     let detachedAny = false;
     for (let c = 0; c < COLS; c++) {
       let r = 0;
@@ -428,7 +583,6 @@
       }
     }
 
-    // Collect unsupported calved ice blocks
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const cell = grid[r][c];
@@ -485,7 +639,6 @@
     if (!cell) return false;
     const def = BLOCK_DEFS[cell.type];
     if (!def.breakable) {
-      // Clink on solid stone/spruce
       if (playAudio) audio.playChip(0.1, 1.9);
       return false;
     }
@@ -502,7 +655,7 @@
     } else {
       const progress = 1 - cell.hp / cell.maxHp;
       if (playAudio) audio.playChip(progress, def.hardness);
-      spawnIceParticles(cx, cy, def.color, 5, 55);
+      spawnIceParticles(cx, cy, 5, 55);
       triggerShake(1.0, 0.05);
       return true;
     }
@@ -517,12 +670,17 @@
     }
 
     audio.unlock();
+
+    // Safety guard: if hammer expired, revert to last pickaxe
+    if (currentTool === 'hammer' && hammerTimeLeft <= 0) {
+      selectTool(lastPickaxe);
+    }
+
     const tool = TOOLS[currentTool];
     swingAnim = 1.0;
     chipCooldown = tool.cooldown;
 
     if (currentTool === 'snowball') {
-      // Launch snowball from bottom center toward cursor
       const sx = W / 2;
       const sy = H - 12;
       const dx = px - sx;
@@ -547,7 +705,6 @@
       triggerShake(4.2, 0.18);
       shockwaves.push({ x: px, y: py, r: 4, maxR: 38, life: 0.25, maxLife: 0.25 });
 
-      // Damage center + splash radius
       for (let dr = -1; dr <= 1; dr++) {
         for (let dc = -1; dc <= 1; dc++) {
           const dist = Math.abs(dr) + Math.abs(dc);
@@ -555,7 +712,6 @@
           damageCell(r + dr, c + dc, dmg, false);
         }
       }
-      // Shake loose nearby fragile icicles
       for (let dc = -2; dc <= 2; dc++) {
         for (let dr = -1; dr <= 2; dr++) {
           const nr = r + dr;
@@ -573,12 +729,14 @@
 
     // Iron or Diamond pickaxe
     const hit = damageCell(r, c, tool.damage, true);
-    if (hit && tool.splash > 0) {
-      // Diamond pick sends minor fracture to 1 random adjacent ice block
-      const adj = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]];
-      const [ar, ac] = adj[Math.floor(Math.random() * adj.length)];
-      if (ar >= 0 && ar < ROWS && ac >= 0 && ac < COLS && grid[ar][ac] && BLOCK_DEFS[grid[ar][ac].type].breakable) {
-        damageCell(ar, ac, 1, false);
+    if (hit) {
+      recordPickaxeHit(px, py);
+      if (tool.splash > 0) {
+        const adj = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]];
+        const [ar, ac] = adj[Math.floor(Math.random() * adj.length)];
+        if (ar >= 0 && ar < ROWS && ac >= 0 && ac < COLS && grid[ar][ac] && BLOCK_DEFS[grid[ar][ac].type].breakable) {
+          damageCell(ar, ac, 1, false);
+        }
       }
     }
   }
@@ -600,8 +758,34 @@
       comboTimer -= dt;
       if (comboTimer <= 0) {
         combo = 0;
+        if (hammerTimeLeft <= 0 && hammerCharge > 0) {
+          hammerCharge = 0;
+        }
         updateHUD();
       }
+    }
+
+    // 10-second Frost Hammer unlock countdown
+    if (hammerTimeLeft > 0) {
+      hammerTimeLeft -= dt;
+      if (hammerTimeLeft <= 0) {
+        hammerTimeLeft = 0;
+        hammerCharge = 0;
+        audio.playHammerExpire();
+        if (currentTool === 'hammer') {
+          selectTool(lastPickaxe);
+        }
+        popups.push({
+          x: W / 2,
+          y: H - 30,
+          vy: -14,
+          life: 1.0,
+          maxLife: 1.0,
+          text: 'HAMMER LOCKED',
+          color: '#9ab2cc',
+        });
+      }
+      updateHammerUI();
     }
 
     if (regrowDelay > 0) {
@@ -628,36 +812,26 @@
       if (shakeTime === 0) shakeAmp = 0;
     }
 
-    // Decay cell wobble & occasionally spawn icicle water drips
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const cell = grid[r][c];
         if (!cell) continue;
         if (cell.wobble > 0) cell.wobble = Math.max(0, cell.wobble - dt * 6);
-        // Tip of an icicle drips occasionally
         if (cell.type === 'icicle' && (r + 1 >= ROWS || !grid[r + 1][c])) {
           if (Math.random() < dt * 0.22) {
-            waterDrips.push({
-              x: c * TILE + 8,
-              y: r * TILE + 14,
-              vy: 28,
-            });
+            waterDrips.push({ x: c * TILE + 8, y: r * TILE + 14, vy: 28 });
           }
         }
       }
     }
 
-    // Update water drips
     for (let i = waterDrips.length - 1; i >= 0; i--) {
       const d = waterDrips[i];
       d.vy += 240 * dt;
       d.y += d.vy * dt;
-      if (d.y >= FLOOR_Y) {
-        waterDrips.splice(i, 1);
-      }
+      if (d.y >= FLOOR_Y) waterDrips.splice(i, 1);
     }
 
-    // Update snowballs
     for (let i = snowballs.length - 1; i >= 0; i--) {
       const sb = snowballs[i];
       sb.vy += 240 * dt;
@@ -669,7 +843,7 @@
       let hit = false;
       if (r >= 0 && r < ROWS && c >= 0 && c < COLS && grid[r][c]) {
         damageCell(r, c, 2, true);
-        spawnIceParticles(sb.x, sb.y, '#ffffff', 8, 65);
+        spawnIceParticles(sb.x, sb.y, 8, 65, '#ffffff');
         hit = true;
       }
       if (hit || sb.x < -16 || sb.x > W + 16 || sb.y > FLOOR_Y) {
@@ -677,7 +851,6 @@
       }
     }
 
-    // Update falling detached icicles & calved blocks
     for (let i = fallingBodies.length - 1; i >= 0; i--) {
       const b = fallingBodies[i];
       b.vy += 420 * dt;
@@ -687,7 +860,6 @@
 
       const bottomY = b.kind === 'icicle' ? b.y + b.segments.length * TILE : b.y + TILE;
 
-      // Chain reaction: falling icicle clips another hanging icicle on the way down
       const hitCol = Math.floor((b.x + 8) / TILE);
       const hitRow = Math.floor((bottomY - 4) / TILE);
       if (hitRow >= 0 && hitRow < ROWS && hitCol >= 0 && hitCol < COLS) {
@@ -703,14 +875,14 @@
           audio.playShatter(0.9 + len * 0.25);
           triggerShake(2.2 + len * 0.45, 0.14);
           for (let s = 0; s < len; s++) {
-            spawnIceParticles(b.x + 8, FLOOR_Y - 4 - s * 6, '#b8f4ff', 9, 98);
+            spawnIceParticles(b.x + 8, FLOOR_Y - 4 - s * 6, 9, 98);
           }
           addScore(len * 18, b.x + 8, FLOOR_Y - 14, `SHATTER +${len * 18}`);
         } else {
           const def = BLOCK_DEFS[b.cell.type];
           audio.playShatter(1.2);
           triggerShake(2.8, 0.12);
-          spawnIceParticles(b.x + 8, FLOOR_Y - 6, def.color, 16, 105);
+          spawnIceParticles(b.x + 8, FLOOR_Y - 6, 16, 105);
           addScore(def.points + 15, b.x + 8, FLOOR_Y - 14);
           if (b.cell.gem) {
             audio.playGem();
@@ -722,7 +894,6 @@
       }
     }
 
-    // Update pixel ice shard particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.vy += 310 * dt;
@@ -740,12 +911,9 @@
         p.bounces++;
       }
 
-      if (p.life <= 0) {
-        particles.splice(i, 1);
-      }
+      if (p.life <= 0) particles.splice(i, 1);
     }
 
-    // Update shockwaves
     for (let i = shockwaves.length - 1; i >= 0; i--) {
       const sw = shockwaves[i];
       sw.life -= dt;
@@ -753,7 +921,6 @@
       if (sw.life <= 0) shockwaves.splice(i, 1);
     }
 
-    // Update floating score popups
     for (let i = popups.length - 1; i >= 0; i--) {
       const pp = popups[i];
       pp.y += pp.vy * dt;
@@ -761,21 +928,56 @@
       if (pp.life <= 0) popups.splice(i, 1);
     }
 
-    // Ambient snowfall
-    for (const sf of snowflakes) {
-      sf.y += sf.vy * dt;
-      sf.x += (sf.vx + Math.sin(timeAcc * 1.2 + sf.y * 0.05) * 6) * dt;
-      if (sf.y > H) {
-        sf.y = -2;
-        sf.x = Math.random() * W;
+    const kind = activeScene().ambientKind;
+    for (const m of ambientMotes) {
+      if (kind === 'embers') {
+        m.y -= m.vy * 1.15 * dt;
+        m.x += Math.sin(timeAcc * 2.2 + m.phase) * 10 * dt;
+        if (m.y < -2) {
+          m.y = FLOOR_Y;
+          m.x = Math.random() * W;
+        }
+      } else if (kind === 'fireflies') {
+        m.x += Math.cos(timeAcc * 1.1 + m.phase) * 8 * dt;
+        m.y += Math.sin(timeAcc * 1.6 + m.phase) * 6 * dt;
+      } else if (kind === 'dust') {
+        m.y += m.vy * 0.35 * dt;
+        m.x += Math.sin(timeAcc * 0.8 + m.phase) * 4 * dt;
+        if (m.y > FLOOR_Y) {
+          m.y = 4;
+          m.x = Math.random() * W;
+        }
+      } else {
+        m.y += m.vy * dt;
+        m.x += (m.vx + Math.sin(timeAcc * 1.2 + m.y * 0.05) * 6) * dt;
+        if (m.y > H) {
+          m.y = -2;
+          m.x = Math.random() * W;
+        }
       }
-      if (sf.x < 0) sf.x += W;
-      if (sf.x > W) sf.x -= W;
+      if (m.x < 0) m.x += W;
+      if (m.x > W) m.x -= W;
     }
   }
 
+  function getTileSprite(cellType) {
+    const map = activeScene().tiles;
+    if (cellType === 'stone' || cellType === 'spruce') return textures.tiles[map.anchor];
+    return textures.tiles[map[cellType] || cellType];
+  }
+
+  function getIcicleSprite(r, c) {
+    const map = activeScene().tiles;
+    const above = r > 0 && grid[r - 1][c] && grid[r - 1][c].type === 'icicle';
+    const below = r + 1 < ROWS && grid[r + 1][c] && grid[r + 1][c].type === 'icicle';
+    if (!above && !below) return textures.tiles[map.icicle_single];
+    if (!above && below) return textures.tiles[map.icicle_base];
+    if (above && below) return textures.tiles[map.icicle_mid];
+    return textures.tiles[map.icicle_tip];
+  }
+
   function drawBackground() {
-    const sc = SCENES[sceneIdx];
+    const sc = activeScene();
     const grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, sc.skyTop);
     grad.addColorStop(0.55, sc.skyMid);
@@ -783,16 +985,18 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // Pixelated stars
-    ctx.fillStyle = 'rgba(220, 245, 255, 0.55)';
+    // Stars or cavern glints
+    ctx.fillStyle = sc.id === 'fire'
+      ? 'rgba(255, 165, 80, 0.35)'
+      : sc.id === 'forest'
+        ? 'rgba(180, 255, 195, 0.45)'
+        : 'rgba(220, 245, 255, 0.55)';
     for (let i = 0; i < 24; i++) {
       const sx = (i * 53 + 17) % W;
       const sy = (i * 29 + 11) % 90;
-      const twinkle = Math.sin(timeAcc * 2.5 + i) > 0.2 ? 1 : 0;
-      if (twinkle) ctx.fillRect(sx, sy, 1, 1);
+      if (Math.sin(timeAcc * 2.5 + i) > 0.2) ctx.fillRect(sx, sy, 1, 1);
     }
 
-    // Subtle pixelated aurora bands
     if (sc.aurora) {
       ctx.save();
       for (let i = 0; i < 16; i++) {
@@ -804,12 +1008,12 @@
       ctx.restore();
     }
 
-    // Distant snowy pixel mountains
-    ctx.fillStyle = '#183252';
+    // Distant themed mountains / volcanic peaks / forest hills
+    ctx.fillStyle = sc.mountainCol;
     const peaks = [
-      [0, 162, 65, 118, 130, 162],
-      [90, 166, 175, 108, 260, 166],
-      [210, 165, 300, 116, 390, 165],
+      [0, 166, 65, 118, 130, 166],
+      [90, 170, 175, 108, 260, 170],
+      [210, 168, 300, 116, 390, 168],
     ];
     for (const [x1, y1, x2, y2, x3, y3] of peaks) {
       ctx.beginPath();
@@ -820,24 +1024,17 @@
       ctx.fill();
     }
 
-    // Pixelated snowy ground floor
+    // Themed pixelated ground floor
+    const floorTile = textures.tiles[sc.tiles.floor];
     for (let c = 0; c < COLS; c++) {
-      ctx.drawImage(textures.tiles.snow, c * TILE, FLOOR_Y);
+      ctx.drawImage(floorTile, c * TILE, FLOOR_Y);
     }
-  }
-
-  function getIcicleSprite(r, c) {
-    const above = r > 0 && grid[r - 1][c] && grid[r - 1][c].type === 'icicle';
-    const below = r + 1 < ROWS && grid[r + 1][c] && grid[r + 1][c].type === 'icicle';
-    if (!above && !below) return textures.tiles.icicle_single;
-    if (!above && below) return textures.tiles.icicle_base;
-    if (above && below) return textures.tiles.icicle_mid;
-    return textures.tiles.icicle_tip;
   }
 
   function drawGrid() {
     const hoverC = Math.floor(pointer.x / TILE);
     const hoverR = Math.floor(pointer.y / TILE);
+    const scId = activeScene().id;
 
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
@@ -851,14 +1048,12 @@
         if (cell.type === 'icicle') {
           ctx.drawImage(getIcicleSprite(r, c), x, y);
         } else {
-          ctx.drawImage(textures.tiles[cell.type], x, y);
-          // Snow cap on top row of cabin roof
-          if (SCENES[sceneIdx].id === 'cabin' && r === 0) {
+          ctx.drawImage(getTileSprite(cell.type), x, y);
+          if (scId === 'cabin' && r === 0) {
             ctx.drawImage(textures.tiles.snow_top, x, y);
           }
         }
 
-        // Frozen gem shimmering inside ice block
         if (cell.gem) {
           ctx.save();
           ctx.globalAlpha = 0.72 + Math.sin(timeAcc * 4 + cell.shimmer) * 0.2;
@@ -866,20 +1061,17 @@
           ctx.restore();
         }
 
-        // Minecraft-style crack overlay
         if (cell.hp < cell.maxHp) {
           const dmgRatio = 1 - cell.hp / cell.maxHp;
           const stageIdx = Math.min(textures.cracks.length - 1, Math.floor(dmgRatio * textures.cracks.length));
           ctx.drawImage(textures.cracks[stageIdx], x, y);
         }
 
-        // Subtle animated specular glint on intact ice
         if (BLOCK_DEFS[cell.type].breakable && Math.sin(timeAcc * 2.2 + cell.shimmer) > 0.94) {
           ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
           ctx.fillRect(x + 4, y + 3, 2, 2);
         }
 
-        // Minecraft block selection outline on hovered breakable tile
         if (pointer.inside && r === hoverR && c === hoverC && BLOCK_DEFS[cell.type].breakable) {
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
           ctx.lineWidth = 1;
@@ -890,7 +1082,9 @@
   }
 
   function drawEntities() {
-    // Falling detached icicles & calved blocks
+    const sc = activeScene();
+    const map = sc.tiles;
+
     for (const b of fallingBodies) {
       ctx.save();
       if (b.kind === 'icicle') {
@@ -898,16 +1092,16 @@
         ctx.translate(b.x + TILE / 2, b.y + h / 2);
         ctx.rotate(b.rot);
         for (let s = 0; s < b.segments.length; s++) {
-          let sprite = textures.tiles.icicle_mid;
-          if (b.segments.length === 1) sprite = textures.tiles.icicle_single;
-          else if (s === 0) sprite = textures.tiles.icicle_base;
-          else if (s === b.segments.length - 1) sprite = textures.tiles.icicle_tip;
+          let sprite = textures.tiles[map.icicle_mid];
+          if (b.segments.length === 1) sprite = textures.tiles[map.icicle_single];
+          else if (s === 0) sprite = textures.tiles[map.icicle_base];
+          else if (s === b.segments.length - 1) sprite = textures.tiles[map.icicle_tip];
           ctx.drawImage(sprite, -TILE / 2, -h / 2 + s * TILE);
         }
       } else {
         ctx.translate(b.x + TILE / 2, b.y + TILE / 2);
         ctx.rotate(b.rot);
-        ctx.drawImage(textures.tiles[b.cell.type], -TILE / 2, -TILE / 2);
+        ctx.drawImage(getTileSprite(b.cell.type), -TILE / 2, -TILE / 2);
         if (b.cell.gem) {
           ctx.drawImage(textures.gems[b.cell.gem], -TILE / 2, -TILE / 2);
         }
@@ -915,21 +1109,18 @@
       ctx.restore();
     }
 
-    // Water drips
-    ctx.fillStyle = '#c2f3ff';
+    ctx.fillStyle = sc.dripCol;
     for (const d of waterDrips) {
       ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, 2);
     }
 
-    // Snowballs
     for (const sb of snowballs) {
       ctx.drawImage(textures.tools.snowball, Math.round(sb.x - 6), Math.round(sb.y - 6), 12, 12);
     }
 
-    // Frost Hammer shockwave rings (pixelated circle)
     for (const sw of shockwaves) {
       ctx.save();
-      ctx.strokeStyle = `rgba(180, 245, 255, ${(sw.life / sw.maxLife) * 0.85})`;
+      ctx.strokeStyle = `rgba(${sc.shockCol}, ${(sw.life / sw.maxLife) * 0.85})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(Math.round(sw.x), Math.round(sw.y), Math.round(sw.r), 0, Math.PI * 2);
@@ -937,7 +1128,6 @@
       ctx.restore();
     }
 
-    // Ice shard particles
     for (const p of particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 0.35));
@@ -946,13 +1136,21 @@
       ctx.restore();
     }
 
-    // Ambient snowfall
-    for (const sf of snowflakes) {
-      ctx.fillStyle = `rgba(230, 248, 255, ${sf.alpha})`;
-      ctx.fillRect(Math.round(sf.x), Math.round(sf.y), sf.size, sf.size);
+    // Themed ambient particles
+    for (const m of ambientMotes) {
+      if (sc.ambientKind === 'embers') {
+        ctx.fillStyle = m.size > 1 ? `rgba(255, 200, 75, ${m.alpha})` : `rgba(255, 105, 40, ${m.alpha})`;
+      } else if (sc.ambientKind === 'fireflies') {
+        const pulse = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(timeAcc * 4 + m.phase));
+        ctx.fillStyle = `rgba(190, 255, 120, ${pulse * m.alpha})`;
+      } else if (sc.ambientKind === 'dust') {
+        ctx.fillStyle = `rgba(215, 195, 165, ${m.alpha * 0.65})`;
+      } else {
+        ctx.fillStyle = `rgba(230, 248, 255, ${m.alpha})`;
+      }
+      ctx.fillRect(Math.round(m.x), Math.round(m.y), m.size, m.size);
     }
 
-    // Score popups
     ctx.font = 'bold 7px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
     for (const pp of popups) {
@@ -973,8 +1171,6 @@
 
     ctx.save();
     ctx.translate(Math.round(pointer.x), Math.round(pointer.y));
-
-    // Punchy Minecraft-style pickaxe swing rotation
     const swingAngle = swingAnim > 0 ? -Math.sin(swingAnim * Math.PI) * 0.95 : 0;
     ctx.rotate(swingAngle);
     ctx.drawImage(sprite, -3, -15, 20, 20);
@@ -1022,7 +1218,6 @@
     }
   }
 
-  // Rush mode helpers
   function startRush() {
     mode = 'rush';
     rushTimeLeft = 60;
@@ -1032,6 +1227,9 @@
     iceChipped = 0;
     combo = 0;
     comboTimer = 0;
+    hammerCharge = 0;
+    hammerTimeLeft = 0;
+    if (currentTool === 'hammer') selectTool(lastPickaxe);
     elModeLabel.textContent = '60S RUSH';
     elRushOverlay.hidden = true;
     generateFormation();
@@ -1059,9 +1257,32 @@
     audio.playGem();
   }
 
+  function selectSceneById(sceneId) {
+    const idx = SCENES.findIndex((s) => s.id === sceneId);
+    if (idx < 0) return;
+    sceneIdx = idx;
+    document.querySelectorAll('.theme-btn').forEach((btn) => {
+      const isActive = btn.dataset.scene === sceneId;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-checked', String(isActive));
+    });
+    generateFormation();
+  }
+
   function selectTool(toolKey) {
     if (!TOOLS[toolKey]) return;
+
+    if (toolKey === 'hammer' && hammerTimeLeft <= 0) {
+      audio.playLocked();
+      elToolTip.textContent = `HAMMER LOCKED — Land ${HAMMER_THRESHOLD - hammerCharge} more pickaxe combo hits to unlock for 10s!`;
+      return;
+    }
+
     currentTool = toolKey;
+    if (TOOLS[toolKey].isPickaxe) {
+      lastPickaxe = toolKey;
+    }
+
     document.querySelectorAll('.hotbar-slot').forEach((btn) => {
       const isActive = btn.dataset.tool === toolKey;
       btn.classList.toggle('active', isActive);
@@ -1070,15 +1291,18 @@
     elToolTip.textContent = TOOLS[toolKey].tip;
   }
 
-  // Coordinate mapping from client viewport to internal 384x216 pixel space
   function updatePointerPos(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     pointer.x = ((clientX - rect.left) / rect.width) * W;
     pointer.y = ((clientY - rect.top) / rect.height) * H;
   }
 
-  // Pointer events (unified mouse + touch)
+  canvas.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     updatePointerPos(e.clientX, e.clientY);
     pointer.inside = true;
@@ -1091,20 +1315,13 @@
     pointer.inside = true;
   });
 
-  canvas.addEventListener('pointerup', () => {
-    pointer.down = false;
-  });
-
-  canvas.addEventListener('pointercancel', () => {
-    pointer.down = false;
-  });
-
+  canvas.addEventListener('pointerup', () => { pointer.down = false; });
+  canvas.addEventListener('pointercancel', () => { pointer.down = false; });
   canvas.addEventListener('pointerleave', () => {
     pointer.inside = false;
     pointer.down = false;
   });
 
-  // UI buttons
   document.querySelectorAll('.hotbar-slot').forEach((btn) => {
     btn.addEventListener('click', () => {
       audio.unlock();
@@ -1112,12 +1329,12 @@
     });
   });
 
-  document.getElementById('btn-scene').addEventListener('click', () => {
-    audio.unlock();
-    sceneIdx = (sceneIdx + 1) % SCENES.length;
-    elSceneLabel.textContent = SCENES[sceneIdx].name;
-    generateFormation();
-    audio.playChip(0.4, 1.0);
+  document.querySelectorAll('.theme-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      selectSceneById(btn.dataset.scene);
+      audio.playChip(0.45, 1.0);
+    });
   });
 
   document.getElementById('btn-mode').addEventListener('click', () => {
@@ -1153,7 +1370,6 @@
     generateFormation();
   });
 
-  // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     if (e.key === '1') selectTool('iron');
     else if (e.key === '2') selectTool('diamond');
@@ -1164,15 +1380,13 @@
       generateFormation();
       audio.playShatter(0.75);
     } else if (e.key.toLowerCase() === 's') {
-      sceneIdx = (sceneIdx + 1) % SCENES.length;
-      elSceneLabel.textContent = SCENES[sceneIdx].name;
-      generateFormation();
+      const next = SCENES[(sceneIdx + 1) % SCENES.length];
+      selectSceneById(next.id);
     } else if (e.key.toLowerCase() === 'm') {
       elSoundBtn.click();
     }
   });
 
-  // Efficient background processing: pause animation when off-screen or tab hidden
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopLoop();
     else startLoop();
@@ -1183,9 +1397,8 @@
     else startLoop();
   });
 
-  // Boot
   populateHotbarIcons();
-  initSnowflakes();
+  initAmbientMotes();
   generateFormation();
   updateHUD();
   startLoop();

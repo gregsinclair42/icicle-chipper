@@ -1,0 +1,417 @@
+:root {
+  --bg-deep: #0b1322;
+  --panel-bg: #262b38;
+  --panel-light: #4a556e;
+  --panel-dark: #141822;
+  --slot-bg: #363e52;
+  --slot-active: #7ee8ff;
+  --ice-cyan: #8ceeff;
+  --ice-bright: #d8fbff;
+  --gold: #ffd95a;
+  --text-main: #f0f7ff;
+  --text-dim: #9ab2cc;
+  --pixel-font: 'Press Start 2P', 'Silkscreen', 'Courier New', monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-deep);
+  color: var(--text-main);
+  font-family: var(--pixel-font);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.game-shell {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  width: 100%;
+  height: 100dvh;
+  background: radial-gradient(circle at 50% 25%, #162844 0%, #0a101d 100%);
+}
+
+/* ── Top HUD ── */
+.hud-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  background: #1b2230;
+  border-bottom: 4px solid #0e131c;
+  box-shadow: inset 0 -2px 0 #313d54;
+  z-index: 10;
+}
+
+.hud-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-icon {
+  font-size: 16px;
+  color: var(--ice-cyan);
+  text-shadow: 2px 2px 0 #091321;
+}
+
+.brand-title {
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  color: var(--ice-bright);
+  text-shadow: 2px 2px 0 #0a1426;
+}
+
+.hud-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stat-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: var(--panel-dark);
+  border: 2px solid #0a0d14;
+  box-shadow: inset 2px 2px 0 #2b354a, inset -2px -2px 0 #0d111a;
+  font-size: 9px;
+}
+
+.stat-pill[hidden] {
+  display: none;
+}
+
+.stat-label {
+  color: var(--text-dim);
+}
+
+.stat-val {
+  color: var(--ice-bright);
+  font-size: 10px;
+}
+
+.stat-combo {
+  border-color: #3a9db8;
+  background: #102a38;
+}
+
+.stat-combo .stat-val {
+  color: var(--gold);
+}
+
+.stat-timer {
+  border-color: #d65a5a;
+  background: #2f1419;
+}
+
+.stat-timer .stat-val {
+  color: #ff9c9c;
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* Minecraft-style Beveled Pixel Button */
+.mc-btn {
+  appearance: none;
+  font-family: var(--pixel-font);
+  font-size: 9px;
+  line-height: 1;
+  color: var(--text-main);
+  background: #485670;
+  border: 2px solid #0d121c;
+  box-shadow:
+    inset 2px 2px 0 #7084a8,
+    inset -2px -2px 0 #2b3447;
+  padding: 7px 10px;
+  cursor: pointer;
+  text-shadow: 1px 1px 0 #0c121c;
+  transition: transform 60ms steps(2);
+}
+
+.mc-btn:hover {
+  background: #5a6c8c;
+  color: #ffffff;
+}
+
+.mc-btn:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 2px 2px 0 #2b3447,
+    inset -2px -2px 0 #7084a8;
+}
+
+.mc-btn-accent {
+  background: #287a9e;
+  box-shadow:
+    inset 2px 2px 0 #58b8de,
+    inset -2px -2px 0 #164c66;
+}
+
+.mc-btn-accent:hover {
+  background: #3293bd;
+}
+
+.mc-btn-icon {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+
+/* ── Stage / Canvas ── */
+.stage-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 8px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px auto 360px;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: min(100%, calc((100dvh - 140px) * 16 / 9));
+  max-height: min(100%, calc(100vw * 9 / 16));
+  aspect-ratio: 16 / 9;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  border: 4px solid #0c111b;
+  box-shadow:
+    0 0 0 2px #364561,
+    0 14px 40px rgba(0, 0, 0, 0.65);
+  background: #0d1a2e;
+  cursor: none;
+  touch-action: none;
+}
+
+.start-hint {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  text-align: center;
+  padding: 10px 16px;
+  background: rgba(14, 21, 36, 0.88);
+  border: 3px solid #6ecce8;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.5);
+  max-width: min(92%, 520px);
+  transition: opacity 260ms ease;
+}
+
+.start-hint.hidden {
+  opacity: 0;
+}
+
+.hint-main {
+  font-size: 10px;
+  color: var(--ice-bright);
+  margin-bottom: 6px;
+  text-shadow: 2px 2px 0 #07101f;
+}
+
+.hint-sub {
+  font-size: 8px;
+  line-height: 1.5;
+  color: #a8c7e0;
+}
+
+/* Rush Finish Modal */
+.rush-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(7, 12, 22, 0.78);
+  z-index: 20;
+}
+
+.rush-overlay[hidden] {
+  display: none;
+}
+
+.mc-panel {
+  width: min(92%, 380px);
+  padding: 20px;
+  background: #222a3a;
+  border: 4px solid #0c1018;
+  box-shadow:
+    inset 3px 3px 0 #465778,
+    inset -3px -3px 0 #131822,
+    0 12px 30px rgba(0, 0, 0, 0.7);
+  text-align: center;
+}
+
+.rush-title {
+  font-size: 16px;
+  color: var(--gold);
+  text-shadow: 2px 2px 0 #0a0f18;
+  margin-bottom: 16px;
+}
+
+.rush-grid {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.rush-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  padding: 6px 8px;
+  background: #141a26;
+  border: 2px solid #0b0e16;
+}
+
+.rush-row span {
+  color: var(--text-dim);
+}
+
+.rush-row strong {
+  color: var(--ice-bright);
+}
+
+.rush-buttons {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* ── Bottom Minecraft Hotbar ── */
+.hud-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px 9px;
+  background: #1b2230;
+  border-top: 4px solid #0e131c;
+  box-shadow: inset 0 2px 0 #313d54;
+  z-index: 10;
+}
+
+.hotbar {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: #141924;
+  border: 3px solid #0b0e15;
+  box-shadow: inset 2px 2px 0 #2e3950;
+}
+
+.hotbar-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 74px;
+  padding: 5px 4px 4px;
+  background: var(--slot-bg);
+  border: 3px solid #161b26;
+  box-shadow:
+    inset 2px 2px 0 #232938,
+    inset -2px -2px 0 #556482;
+  color: var(--text-main);
+  font-family: var(--pixel-font);
+  cursor: pointer;
+}
+
+.hotbar-slot:hover {
+  background: #44506b;
+}
+
+.hotbar-slot.active {
+  background: #294c61;
+  border-color: var(--slot-active);
+  box-shadow:
+    inset 2px 2px 0 #5fb8d4,
+    inset -2px -2px 0 #173040,
+    0 0 10px rgba(126, 232, 255, 0.35);
+}
+
+.slot-key {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-size: 7px;
+  color: #9cb3cc;
+}
+
+.slot-icon {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.slot-name {
+  font-size: 7px;
+  letter-spacing: 0.02em;
+  color: #e6f6ff;
+  text-shadow: 1px 1px 0 #09101c;
+}
+
+.hotbar-tip {
+  font-size: 8px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .brand-title {
+    font-size: 10px;
+  }
+  .hud-top {
+    padding: 6px 8px;
+  }
+  .mc-btn {
+    padding: 6px 7px;
+    font-size: 8px;
+  }
+  .hotbar-slot {
+    width: 64px;
+  }
+  .slot-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .hotbar-tip {
+    font-size: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-btn,
+  .start-hint {
+    transition: none;
+  }
+}

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ICICLE CHIPPER — Pixel Ice &amp; Icicle Breaking Game</title>
+  <meta name="description" content="A Minecraft-style pixelated web game where you chip glacial ice and snap off hanging icicles with crisp crackling ice sound effects.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="game-shell" class="game-shell">
+    <!-- Top Minecraft-style HUD bar -->
+    <header class="hud-top" aria-label="Game status and controls">
+      <div class="hud-brand">
+        <span class="brand-icon" aria-hidden="true">❄</span>
+        <span class="brand-title">ICICLE CHIPPER</span>
+      </div>
+
+      <div class="hud-stats" role="status" aria-live="polite">
+        <div class="stat-pill" title="Total Score">
+          <span class="stat-label">SCORE</span>
+          <span id="stat-score" class="stat-val">0</span>
+        </div>
+        <div class="stat-pill" title="Icicles Snapped">
+          <span class="stat-label">ICICLES</span>
+          <span id="stat-icicles" class="stat-val">0</span>
+        </div>
+        <div class="stat-pill" title="Ice Blocks Chipped">
+          <span class="stat-label">ICE</span>
+          <span id="stat-ice" class="stat-val">0</span>
+        </div>
+        <div class="stat-pill stat-combo" id="combo-pill" hidden>
+          <span class="stat-label">COMBO</span>
+          <span id="stat-combo" class="stat-val">x1</span>
+        </div>
+        <div class="stat-pill stat-timer" id="timer-pill" hidden>
+          <span class="stat-label">TIME</span>
+          <span id="stat-timer" class="stat-val">60</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button type="button" id="btn-scene" class="mc-btn" title="Switch ice formation scene (S)">
+          <span id="scene-label">GLACIER CAVE</span>
+        </button>
+        <button type="button" id="btn-mode" class="mc-btn" title="Switch between Endless Zen and 60s Rush">
+          <span id="mode-label">ZEN MODE</span>
+        </button>
+        <button type="button" id="btn-regrow" class="mc-btn mc-btn-accent" title="Generate a fresh ice formation (R)">
+          REGROW
+        </button>
+        <button type="button" id="btn-sound" class="mc-btn mc-btn-icon" aria-pressed="true" title="Toggle crisp ice audio (M)">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- Main pixelated game viewport -->
+    <main class="stage-wrap" id="stage-wrap">
+      <canvas
+        id="game-canvas"
+        width="384"
+        height="216"
+        aria-label="Icicle Chipper game canvas. Click or hold on ice blocks and hanging icicles to chip and break them off."
+      ></canvas>
+
+      <!-- Subtle first-visit hint banner (dismisses automatically on first chip) -->
+      <div id="start-hint" class="start-hint" role="note">
+        <p class="hint-main">CLICK OR HOLD TO CHIP ICE &amp; SNAP ICICLES!</p>
+        <p class="hint-sub">Break the top of an icicle or its ceiling block to send it crashing down.</p>
+      </div>
+
+      <!-- Rush Mode Finish Overlay -->
+      <div id="rush-overlay" class="rush-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="rush-title">
+        <div class="mc-panel">
+          <h2 id="rush-title" class="rush-title">TIME'S UP!</h2>
+          <div class="rush-grid">
+            <div class="rush-row"><span>FINAL SCORE</span><strong id="rush-score">0</strong></div>
+            <div class="rush-row"><span>ICICLES SNAPPED</span><strong id="rush-icicles">0</strong></div>
+            <div class="rush-row"><span>ICE CHIPPED</span><strong id="rush-ice">0</strong></div>
+            <div class="rush-row"><span>BEST RUSH</span><strong id="rush-best">0</strong></div>
+          </div>
+          <div class="rush-buttons">
+            <button type="button" id="btn-rush-again" class="mc-btn mc-btn-accent">PLAY RUSH AGAIN</button>
+            <button type="button" id="btn-rush-zen" class="mc-btn">BACK TO ZEN</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Minecraft-style Hotbar -->
+    <footer class="hud-bottom" aria-label="Tool hotbar">
+      <div class="hotbar" role="radiogroup" aria-label="Select ice chipping tool">
+        <button type="button" class="hotbar-slot active" data-tool="iron" role="radio" aria-checked="true" title="Iron Ice Pick [1] — Crisp precision chipping">
+          <span class="slot-key">1</span>
+          <canvas class="slot-icon" data-icon="iron" width="32" height="32"></canvas>
+          <span class="slot-name">ICE PICK</span>
+        </button>
+        <button type="button" class="hotbar-slot" data-tool="diamond" role="radio" aria-checked="false" title="Diamond Pickaxe [2] — Fast deep fractures">
+          <span class="slot-key">2</span>
+          <canvas class="slot-icon" data-icon="diamond" width="32" height="32"></canvas>
+          <span class="slot-name">DIAMOND</span>
+        </button>
+        <button type="button" class="hotbar-slot" data-tool="hammer" role="radio" aria-checked="false" title="Frost Hammer [3] — Heavy shockwave breaks nearby icicles">
+          <span class="slot-key">3</span>
+          <canvas class="slot-icon" data-icon="hammer" width="32" height="32"></canvas>
+          <span class="slot-name">HAMMER</span>
+        </button>
+        <button type="button" class="hotbar-slot" data-tool="snowball" role="radio" aria-checked="false" title="Ice Slingshot [4] — Toss snowballs to knock down hanging icicles">
+          <span class="slot-key">4</span>
+          <canvas class="slot-icon" data-icon="snowball" width="32" height="32"></canvas>
+          <span class="slot-name">SNOWBALL</span>
+        </button>
+      </div>
+      <div class="hotbar-tip" id="tool-tip">IRON ICE PICK — Crisp precision chipping &amp; icicle snapping</div>
+    </footer>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="textures.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

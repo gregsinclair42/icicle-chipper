@@ -440,6 +440,7 @@
       hammerTimeLeft = HAMMER_DURATION;
       hammerCharge = 0;
       audio.playHammerUnlock();
+      selectTool('hammer');
       popups.push({
         x: Math.max(70, Math.min(W - 70, px)),
         y: Math.max(26, py - 14),
@@ -449,7 +450,7 @@
         text: 'HAMMER UNLOCKED! 10s',
         color: '#ffd95a',
       });
-      elToolTip.textContent = 'FROST HAMMER UNLOCKED FOR 10s! Press [3] or click HAMMER!';
+      elToolTip.textContent = 'FROST HAMMER ACTIVE FOR 10s — Smash away!';
     }
     updateHammerUI();
   }
